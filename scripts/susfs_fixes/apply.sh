@@ -92,6 +92,39 @@ verify_finasu_native_susfs() {
   echo "FinaSU 原生 SUSFS 集成校验通过"
 }
 
+# FinaSU 4feabb58（2026-11-28）起通过 kallsyms 解析 selinux 内部符号，把
+# cap_capable / audit_log_n_untrustedstring / security_validate_transition
+# 保存到静态函数指针。这三个指针只在「驱动侧自行管理 SELinux hide」的分支
+# （!CONFIG_KSU_SUSFS）中使用；SUSFS 2.4.0 把 hide 移入 security/selinux 后，
+# 该分支不会被编译，clang 的 -Werror=unused-variable 会直接中断构建
+# （表现为 feature/selinux_hide.c: unused variable 'cap_capable_fn' 等）。
+# 标注 __maybe_unused：SUSFS 构建不再报错，非 SUSFS 构建仍然正常使用。
+fix_finasu_selinux_hide_unused() {
+  local HIDE="$KERNEL_ROOT/KernelSU/kernel/feature/selinux_hide.c"
+
+  [ -f "$HIDE" ] || return 0
+  # 仅在 FinaSU 引入 kallsyms 解析后（4feabb58+）才存在这些声明
+  grep -q 'find_kernel_symbol_exact("cap_capable")' "$HIDE" || return 0
+
+  local patched=0
+  if grep -q '^static int (\*cap_capable_fn)' "$HIDE"; then
+    sed -i 's/^static int (\*cap_capable_fn)/static __maybe_unused int (*cap_capable_fn)/' "$HIDE"
+    patched=1
+  fi
+  if grep -q '^static void (\*audit_log_n_untrustedstring_fn)' "$HIDE"; then
+    sed -i 's/^static void (\*audit_log_n_untrustedstring_fn)/static __maybe_unused void (*audit_log_n_untrustedstring_fn)/' "$HIDE"
+    patched=1
+  fi
+  if grep -q '^static int (\*security_validate_transition_fn)' "$HIDE"; then
+    sed -i 's/^static int (\*security_validate_transition_fn)/static __maybe_unused int (*security_validate_transition_fn)/' "$HIDE"
+    patched=1
+  fi
+
+  if [ "$patched" = 1 ]; then
+    echo "已为 FinaSU feature/selinux_hide.c 的 kallsyms 符号指针标注 __maybe_unused"
+  fi
+}
+
 case "$KSU_VARIANT" in
   "SukiSU-Nova"|"BakaSU")
     echo "SukiSU-Nova/BakaSU 使用内置 SUSFS 支持"
@@ -99,6 +132,7 @@ case "$KSU_VARIANT" in
   "FinaSU")
     echo "FinaSU 使用树内原生 SUSFS 集成（驱动侧不打补丁，形态同 SukiSU-Nova/BakaSU）"
     verify_finasu_native_susfs
+    fix_finasu_selinux_hide_unused
     ;;
 esac
 
