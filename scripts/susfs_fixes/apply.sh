@@ -80,10 +80,20 @@ verify_finasu_native_susfs() {
     || { echo "::error::FinaSU setuid_hook.c 缺少三参数 ksu_handle_setresuid（上游结构可能已变化）" >&2; exit 1; }
 
   # my_* 符号已全局导出（6.6/6.12 主补丁在 security/selinux/{hooks,selinuxfs}.c 内联调用）
-  for SYM in my_write_context my_write_access my_setprocattr; do
-    grep -qE "^(ssize_t|int) $SYM\(" "$FINASU_KSU/feature/selinux_hide.c" \
-      || { echo "::error::FinaSU selinux_hide.c 未全局导出 $SYM（SUSFS 内联 SELinux 钩子将无法链接）" >&2; exit 1; }
-  done
+  # my_write_context / my_write_access / my_setprocattr 是否需要全局导出，
+  # 取决于本次使用的 SUSFS 主补丁：2.4.0 起 SELinux hide 移入
+  # security/selinux，主补丁自带实现、不再调用驱动的 my_* 钩子（驱动里可以是
+  # static）。只有旧主补丁引用这些符号时才要求全局导出。
+  local SUSFS_PATCH_CHECK="$SUSFS4KSU/kernel_patches/50_add_susfs_in_gki-${ANDROID_VERSION}-${KERNEL_VERSION}.patch"
+  if [ -f "$SUSFS_PATCH_CHECK" ] \
+    && grep -qE 'my_(write_context|write_access|setprocattr)' "$SUSFS_PATCH_CHECK"; then
+    for SYM in my_write_context my_write_access my_setprocattr; do
+      grep -qE "^(ssize_t|int) $SYM\(" "$FINASU_KSU/feature/selinux_hide.c" \
+        || { echo "::error::FinaSU selinux_hide.c 未全局导出 $SYM（SUSFS 内联 SELinux 钩子将无法链接）" >&2; exit 1; }
+    done
+  else
+    echo "SUSFS 主补丁不再引用 my_* 钩子，跳过全局导出校验（2.4.0+ 形态）"
+  fi
 
   # susfs_init() 由驱动 init 原生调用
   grep -q 'susfs_init();' "$FINASU_KSU/core/init.c" \
