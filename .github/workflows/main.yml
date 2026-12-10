@@ -155,7 +155,7 @@ on:
         type: boolean
         default: false
       build_a17_6_18:
-        description: "Android 17 - 6.18（SUSFS 未适配，固定禁用）"
+        description: "Android 17 - 6.18"
         type: boolean
         default: false
       build_all:
@@ -754,13 +754,22 @@ jobs:
           fi
           echo "config/config custom=${CUSTOM_ENABLED}"
 
-          # 解析某个分支实际参与的 commit 与版本；成功时设置 RS_COMMIT/RS_VERSION
+          # 解析某个分支实际参与的 commit 与版本；成功时设置 RS_COMMIT/RS_VERSION/RS_SOURCE/RS_COMMIT_URL
           RS_COMMIT=""
           RS_VERSION=""
+          RS_SOURCE=""
+          RS_COMMIT_URL=""
           resolve_susfs() {
-            local branch="$1" commit="" prop=""
+            local branch="$1" commit="" prop="" source_url="" raw_url="" commit_url=""
             RS_COMMIT=""
             RS_VERSION=""
+            RS_SOURCE=""
+            RS_COMMIT_URL=""
+            if [ "$branch" = "gki-android17-6.18" ]; then
+              source_url="https://github.com/LingLuo17/susfs4ksu.git"
+            else
+              source_url="$SUSFS_SOURCE_URL"
+            fi
             if [ "$CUSTOM_ENABLED" = "true" ]; then
               commit=$(grep "^${branch}=" config/config 2>/dev/null | cut -d'=' -f2)
               if [ -z "$commit" ]; then
@@ -768,14 +777,21 @@ jobs:
                 return 1
               fi
             else
-              commit=$(git ls-remote "$SUSFS_SOURCE_URL" "refs/heads/$branch" 2>/dev/null | awk '{ print $1 }')
+              commit=$(git ls-remote "$source_url" "refs/heads/$branch" 2>/dev/null | awk '{ print $1 }')
               if [ -z "$commit" ]; then
                 echo "::warning title=SUSFS 分支解析失败::无法获取 $branch 的 HEAD"
                 return 1
               fi
               echo "custom=false：$branch 按当前分支 HEAD $commit 解析（与构建同源）"
             fi
-            prop=$(curl -fsSL --retry 3 --retry-delay 2 "$GITLAB_RAW/$commit/ksu_module_susfs/module.prop" 2>/dev/null) || return 1
+            if [ "$branch" = "gki-android17-6.18" ]; then
+              raw_url="https://raw.githubusercontent.com/LingLuo17/susfs4ksu/$commit/ksu_module_susfs/module.prop"
+              commit_url="https://github.com/LingLuo17/susfs4ksu/commit/$commit"
+            else
+              raw_url="$GITLAB_RAW/$commit/ksu_module_susfs/module.prop"
+              commit_url="https://gitlab.com/simonpunk/susfs4ksu/-/commit/$commit"
+            fi
+            prop=$(curl -fsSL --retry 3 --retry-delay 2 "$raw_url" 2>/dev/null) || return 1
             RS_VERSION=$(printf '%s\n' "$prop" | awk '
               index($0, "version=") == 1 {
                 v = substr($0, length("version=") + 1)
@@ -790,20 +806,26 @@ jobs:
               return 1
             fi
             RS_COMMIT="$commit"
+            RS_SOURCE="$source_url"
+            RS_COMMIT_URL="$commit_url"
           }
 
           SUSFS_LABELS=()
           SUSFS_BRANCHES=()
           SUSFS_VERSIONS=()
           SUSFS_COMMITS=()
+          SUSFS_SOURCES=()
+          SUSFS_COMMIT_URLS=()
 
           add_susfs_build() {
             local selected="$1" label="$2" branch="$3"
             [[ "$selected" == "true" ]] || return 0
-            local version="" commit=""
+            local version="" commit="" source_url="" commit_url=""
             if resolve_susfs "$branch"; then
               version="$RS_VERSION"
               commit="$RS_COMMIT"
+              source_url="$RS_SOURCE"
+              commit_url="$RS_COMMIT_URL"
             else
               echo "::warning title=SUSFS 元数据解析失败::$label（$branch）未能解析出版本"
             fi
@@ -811,6 +833,8 @@ jobs:
             SUSFS_BRANCHES+=("$branch")
             SUSFS_VERSIONS+=("$version")
             SUSFS_COMMITS+=("$commit")
+            SUSFS_SOURCES+=("$source_url")
+            SUSFS_COMMIT_URLS+=("$commit_url")
           }
           add_susfs_build "${{ inputs.build_a12_5_10 || inputs.build_all }}" "Android 12 / 5.10" "gki-android12-5.10"
           add_susfs_build "${{ inputs.build_a13_5_10 || inputs.build_all }}" "Android 13 / 5.10" "gki-android13-5.10"
@@ -819,7 +843,7 @@ jobs:
           add_susfs_build "${{ inputs.build_a14_6_1 || inputs.build_all }}" "Android 14 / 6.1" "gki-android14-6.1"
           add_susfs_build "${{ inputs.build_a15_6_6 || inputs.build_all }}" "Android 15 / 6.6" "gki-android15-6.6"
           add_susfs_build "${{ inputs.build_a16_6_12 || inputs.build_all }}" "Android 16 / 6.12" "gki-android16-6.12"
-          # Android 17 / 6.18：上游无 SUSFS 分支，构建固定禁用 SUSFS，不参与版本汇总
+          add_susfs_build "${{ inputs.build_a17_6_18 || inputs.build_all }}" "Android 17 / 6.18" "gki-android17-6.18"
 
           # SUS_VER：显示用版本（各构建目标版本不同时用 " / " 连接，不做合并假设）
           # SUS_VERSION：标签基准版本（取第一个拿到版本的目标，保证标签稳定）
@@ -868,14 +892,16 @@ jobs:
             branch="${SUSFS_BRANCHES[$idx]}"
             version="${SUSFS_VERSIONS[$idx]}"
             commit="${SUSFS_COMMITS[$idx]}"
+            source_url="${SUSFS_SOURCES[$idx]}"
+            commit_url="${SUSFS_COMMIT_URLS[$idx]}"
             if [[ -z "$commit" ]]; then
               printf -- '- %s: 未能解析 SUSFS 元数据\n' "$label" >> susfs_commits.md
               printf -- '| %s | %s | - | - |\n' "$label" "${version:-未获取}" >> susfs_table.md
               continue
             fi
-            printf -- '- %s: [`%s`](https://gitlab.com/simonpunk/susfs4ksu/-/commit/%s) - %s（`%s`）\n' \
-              "$label" "${commit:0:7}" "$commit" "${version:-未知版本}" "$branch" >> susfs_commits.md
-            printf -- '| %s | `%s` | `%s` | %s |\n' "$label" "${version:-未获取}" "${commit:0:7}" "$SUSFS_SOURCE_URL" >> susfs_table.md
+            printf -- '- %s: [`%s`](%s) - %s（`%s`）\n' \
+              "$label" "${commit:0:7}" "$commit_url" "${version:-未知版本}" "$branch" >> susfs_commits.md
+            printf -- '| %s | `%s` | `%s` | %s |\n' "$label" "${version:-未获取}" "${commit:0:7}" "${source_url:-$SUSFS_SOURCE_URL}" >> susfs_table.md
           done
 
           if [[ ! -s susfs_commits.md ]]; then
