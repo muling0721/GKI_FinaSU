@@ -319,6 +319,12 @@ jobs:
           if [ "${{ inputs.enable_susfs }}" != "true" ]; then
             echo "SUSFS 已禁用，跳过 SUSFS 仓库克隆"
             mkdir -p susfs4ksu
+          elif [ "$SUSFS_BRANCH" = "gki-android17-6.18" ]; then
+            if git clone https://github.com/LingLuo17/susfs4ksu.git -b "$SUSFS_BRANCH"; then
+              SUSFS_SOURCE="https://github.com/LingLuo17/susfs4ksu.git"
+            else
+              susfs_branch_missing "$SUSFS_BRANCH"
+            fi
           elif [ "${{ inputs.ksu_variant }}" == "SukiSU-Nova" ]; then
             if git clone https://github.com/ShirkNeko/susfs4ksu.git -b "$SUSFS_BRANCH" 2>/dev/null; then
               SUSFS_SOURCE="https://github.com/ShirkNeko/susfs4ksu.git"
@@ -1717,7 +1723,7 @@ jobs:
           fi
 
           # SukiSU-Nova main 分支把 KSU_SUSFS 的 Kconfig 默认值设为 y；未集成 SUSFS
-          # （android17-6.18 没有 SUSFS 分支，或选择了禁用 SUSFS、SUSFS 自动跳过）
+          # （选择了禁用 SUSFS 或 SUSFS 自动跳过）
           # 时必须显式关闭，否则 kernel_includes.h 会引用不存在的 <linux/susfs.h>
           # 导致编译失败。仅在 KernelSU 源码确实声明该选项时写入，避免 fragment 校验失败。
           if [ "${{ inputs.ksu_variant }}" = "SukiSU-Nova" ] && [ "${{ inputs.ksu_mode }}" != "禁用KSU" ] \
