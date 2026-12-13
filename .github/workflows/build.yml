@@ -1908,29 +1908,12 @@ jobs:
               fi
             fi
           fi
-      - name: Enable KEXEC and relax module CRC checks
+      - name: Relax KMI CRC checks
         if: inputs.android_version == 'android14' && inputs.kernel_version == '6.1'
         working-directory: ${{ env.KERNEL_ROOT }}/common
         shell: bash
         run: |
-          set -euo pipefail
-
-          FILE="kernel/module/version.c"
-
-          test -f "$FILE"
-          grep -q '^bad_version:' "$FILE"
-
-          sed -i '/^bad_version:/,/^}/s/return 0;/return 1;/' "$FILE"
-
-          sed -n '/^bad_version:/,/^}/p' "$FILE" |
-            grep -q 'return 1;'
-
-          scripts/config --file "$DEFCONFIG" \
-            -e KEXEC \
-            -e KEXEC_FILE \
-            -e MODVERSIONS
-
-          git diff -- "$FILE" arch/arm64/configs/gki_defconfig
+          bash "$GITHUB_WORKSPACE/.github/scripts/patch-kmi-crc.sh"
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
