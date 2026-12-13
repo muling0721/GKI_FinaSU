@@ -1908,18 +1908,29 @@ jobs:
               fi
             fi
           fi
-      - name: Fix KEXEC KMI visibility
+      - name: Enable KEXEC and relax module CRC checks
+        if: inputs.android_version == 'android14' && inputs.kernel_version == '6.1'
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        shell: bash
         run: |
-           FILE="kernel/ksysfs.c"
+          set -euo pipefail
 
-           test -f "$FILE"
-           grep -q '^#include <linux/kexec.h>$' "$FILE"
+          FILE="kernel/module/version.c"
 
-           sed -i '/^#include <linux\/kexec.h>$/c\
-           #ifndef __GENKSYMS__\n#include <linux/kexec.h>\n#endif' \
-           "$FILE"
+          test -f "$FILE"
+          grep -q '^bad_version:' "$FILE"
 
-           git diff -- "$FILE"
+          sed -i '/^bad_version:/,/^}/s/return 0;/return 1;/' "$FILE"
+
+          sed -n '/^bad_version:/,/^}/p' "$FILE" |
+            grep -q 'return 1;'
+
+          scripts/config --file "$DEFCONFIG" \
+            -e KEXEC \
+            -e KEXEC_FILE \
+            -e MODVERSIONS
+
+          git diff -- "$FILE" arch/arm64/configs/gki_defconfig
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
