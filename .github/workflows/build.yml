@@ -1913,7 +1913,7 @@ jobs:
         working-directory: ${{ env.KERNEL_ROOT }}/common
         shell: bash
         run: |
-          bash "$GITHUB_WORKSPACE/.github/scripts/patch-kmi-crc.sh"
+          bash "$GITHUB_WORKSPACE/scripts/patch-kmi-crc.sh"
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
