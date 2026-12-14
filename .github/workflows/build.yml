@@ -1958,6 +1958,8 @@ jobs:
         shell: bash
         run: |
           bash "$GITHUB_WORKSPACE/scripts/patch-kmi-crc.sh"
+          grep -n -B4 -A4 'linux/kexec.h' common/kernel/ksysfs.c
+          
       - name: 编译内核
         id: compile_kernel
         uses: nick-fields/retry@v4
