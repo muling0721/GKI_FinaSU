@@ -1843,6 +1843,10 @@ jobs:
           CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
           CONFIG_KSU_SUSFS_SUS_MAP=y
+          CONFIG_KEXEC=y
+          CONFIG_KEXEC_FILE=y
+          CONFIG_USER_NS=y
+          CONFIG_PID_NS=y
           EOF
 
       - name: 配置内核名称
