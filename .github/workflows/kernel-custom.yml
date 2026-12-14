@@ -66,6 +66,9 @@ on:
           - "237 (2025-06)"
           - "240 (2025-09)"
           - "246 (2025-12)"
+          - "252 (2026-04)"
+          - "257 (2026-07)"
+          - "269 (2026-10)"
           - "lts (5.10.276)"
 
       sub_level_a13_5_10:
@@ -115,7 +118,7 @@ on:
           - "252 (2026-04)"
           - "257 (2026-07)"
           - "269 (2026-10)"
-          - "lts (5.10.275)"
+          - "lts (5.10.276)"
 
       sub_level_a13_5_15:
         description: "Android 13-5.15 子版本 (选择后自动匹配安全补丁级别；仅 Android 13 + 内核 5.15 时生效)"
@@ -159,6 +162,10 @@ on:
           - "185 (2025-07)"
           - "189 (2025-09)"
           - "194 (2025-12)"
+          - "197 (2026-03)"
+          - "206 (2026-06)"
+          - "211 (2026-09)"
+          - "223 (2026-12)"
           - "lts (5.15.227)"
 
       sub_level_a14_5_15:
@@ -191,7 +198,7 @@ on:
           - "202 (2026-04)"
           - "208 (2026-07)"
           - "216 (2026-10)"
-          - "lts (5.15.226)"
+          - "lts (5.15.227)"
 
       sub_level_a14_6_1:
         description: "Android 14-6.1 子版本 (选择后自动匹配安全补丁级别；仅 Android 14 + 内核 6.1 时生效)"
@@ -233,7 +240,7 @@ on:
           - "172 (2026-06)"
           - "176 (2026-09)"
           - "182 (2026-12)"
-          - "lts (6.1.193)"
+          - "lts (6.1.194)"
 
       sub_level_a15_6_6:
         description: "Android 15-6.6 子版本 (选择后自动匹配安全补丁级别；仅 Android 15 + 内核 6.6 时生效)"
@@ -242,6 +249,9 @@ on:
         default: "auto (自动匹配最新安全补丁级别)"
         options:
           - "auto (自动匹配最新安全补丁级别)"
+          - "30 (2024-07)"
+          - "30 (2024-08)"
+          - "46 (2024-09)"
           - "50 (2024-10)"
           - "56 (2024-11)"
           - "57 (2024-12)"
@@ -259,7 +269,7 @@ on:
           - "127 (2026-04)"
           - "139 (2026-07)"
           - "143 (2026-10)"
-          - "lts (6.6.163)"
+          - "lts (6.6.164)"
 
       sub_level_a16_6_12:
         description: "Android 16-6.12 子版本 (选择后自动匹配安全补丁级别；仅 Android 16 + 内核 6.12 时生效)"
@@ -277,7 +287,7 @@ on:
           - "81 (2026-06)"
           - "92 (2026-09)"
           - "97 (2026-12)"
-          - "lts (6.12.120)"
+          - "lts (6.12.121)"
 
       sub_level_a17_6_18:
         description: "Android 17-6.18 子版本 (选择后自动匹配安全补丁级别；仅 Android 17 + 内核 6.18 时生效)"
@@ -290,7 +300,7 @@ on:
           - "21 (2026-06)"
           - "32 (2026-09)"
           - "39 (2026-12)"
-          - "lts (6.18.66)"
+          - "lts (6.18.67)"
 
       # ==================== KernelSU 配置 ====================
       kernelsu_variant:
@@ -360,7 +370,7 @@ on:
 
       # ==================== 功能开关 ====================
       use_zram:
-        description: "启用 ZRAM 压缩算法（仅 5.10~6.6，6.12/6.18 不支持）"
+        description: "启用 ZRAM 压缩算法"
         required: true
         type: boolean
         default: false
@@ -406,6 +416,7 @@ jobs:
     outputs:
       android_version: ${{ steps.resolve.outputs.android_version }}
       sub_level: ${{ steps.resolve.outputs.sub_level }}
+      display_sub: ${{ steps.resolve.outputs.display_sub }}
       kernel_full: ${{ steps.resolve.outputs.kernel_full }}
       os_patch_level: ${{ steps.resolve.outputs.os_patch_level }}
     steps:
@@ -539,9 +550,11 @@ jobs:
               patch_level = latest.get("date", "")
               sub_level = kernel_full.rsplit(".", 1)[-1]
 
+          display_sub = kernel_full.rsplit(".", 1)[-1] if sub_level == "X" else ""
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"android_version={android_version}\n")
               output.write(f"sub_level={sub_level}\n")
+              output.write(f"display_sub={display_sub}\n")
               output.write(f"kernel_full={kernel_full}\n")
               output.write(f"os_patch_level={patch_level}\n")
 
@@ -559,6 +572,7 @@ jobs:
       android_version: ${{ needs.resolve-version.outputs.android_version }}
       kernel_version: ${{ inputs.kernel_version }}
       sub_level: ${{ needs.resolve-version.outputs.sub_level }}
+      display_sub: ${{ needs.resolve-version.outputs.display_sub }}
       os_patch_level: ${{ needs.resolve-version.outputs.os_patch_level }}
       revision: "r1"
       ksu_variant: ${{ inputs.kernelsu_variant }}

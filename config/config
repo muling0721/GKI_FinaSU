@@ -29,8 +29,7 @@ custom=false
 #
 # 注：gki-android14-6.1 分支当天的最后一个提交为 22:13:58 +0800（仍早于
 # 上述时间点）；gki-android16-6.12、gki-android13-5.10、gki-android14-5.15
-# 在上游 GitHub 镜像中无对应分支，仍由 GitLab 源提供。
-# gki-android17-6.18：上游暂无该 SUSFS 分支，android17-6.18 固定禁用 SUSFS
+# 在上游 GitHub 镜像中无对应分支，仍由 GitLab 源提供；gki-android17-6.18 由适配仓提供。
 gki-android12-5.10=5436438b5cc77f146e04f71070da153dabe17a9d
 gki-android13-5.10=1bea9e8fb4a64920f068e5da43f9751dfe601199
 gki-android13-5.15=fe943d15ec6a1891f7a360bf210589bdffe4e318
@@ -38,3 +37,4 @@ gki-android14-5.15=10751e3c83f6e63f886cd2af937fd0a34463824b
 gki-android14-6.1=69b8e734920b8f9ed885ab8d112969719698e242
 gki-android15-6.6=ec03d0c73b821afa1d5037d6d493216f59744fcb
 gki-android16-6.12=395a8c0c88d348e9fe7c14f66a456fde4653287c
+gki-android17-6.18=9b7370490c45d72d8a3df315195e77dc68ebdd83
