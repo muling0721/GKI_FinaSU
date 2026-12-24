@@ -1104,31 +1104,38 @@ if [[ "$ANDROID_VERSION" == "android16" && "$KERNEL_VERSION" == "6.12" ]]; then
 fi
 
 # ==================== FinaSU path_hide FUSE dirent 兼容 ====================
-# FinaSU d98db124（2026-12-24）新增 feature/path_hide.c，在
-# CONFIG_KSU_SUSFS_SUS_PATH 下引用 susfs_is_fuse_dirent_sus_path()；上游
-# susfs4ksu 目前没有提供该符号，vmlinux 链接会报 undefined symbol。
-# 这里按「无 inode 可查时不隐藏」补齐实现，保持既有行为；
-# 上游补齐该符号后（fs/susfs.c 中已存在）本段自动跳过。
+# FinaSU d98db124（2026-12-24）的 feature/path_hide.c 在
+# CONFIG_KSU_SUSFS_SUS_PATH 下声明并调用 susfs_is_fuse_dirent_sus_path()，
+# 但 FinaSU 自身没有提供实现、上游 susfs4ksu 也没有该符号，vmlinux 链接报
+# undefined symbol。该接口属于 FinaSU 的独立路径隐藏功能，因此在 FinaSU
+# 自己的源文件内补成 static 实现（无 inode 缓存时按不隐藏处理）；
+# 若上游 SUSFS 将来导出同名全局符号，本段自动跳过。
 FINASU_PATH_HIDE="$KERNEL_ROOT/KernelSU/kernel/feature/path_hide.c"
 if [ -f "$FINASU_PATH_HIDE" ] \
-  && grep -q 'susfs_is_fuse_dirent_sus_path' "$FINASU_PATH_HIDE" \
-  && [ -f fs/susfs.c ] \
-  && ! grep -q 'susfs_is_fuse_dirent_sus_path' fs/susfs.c; then
-  cat >> fs/susfs.c <<'EOF_SUSFS_FUSE_DIRENT'
+  && grep -q '^extern bool susfs_is_fuse_dirent_sus_path' "$FINASU_PATH_HIDE" \
+  && ! grep -q 'susfs_is_fuse_dirent_sus_path' fs/susfs.c 2>/dev/null \
+  && ! grep -q 'susfs_is_fuse_dirent_sus_path' include/linux/susfs.h 2>/dev/null; then
+  python3 - "$FINASU_PATH_HIDE" <<'EOF_FUSE_DIRENT'
+import sys
 
-/* FinaSU feature/path_hide.c 引用的接口，上游 susfs4ksu 暂未提供。
- * ilookup() 失败（FUSE 无 inode 缓存）时按不隐藏处理。 */
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-bool susfs_is_fuse_dirent_sus_path(struct super_block *sb, u64 ino);
-bool susfs_is_fuse_dirent_sus_path(struct super_block *sb, u64 ino)
-{
-	(void)sb;
-	(void)ino;
-	return false;
-}
-#endif
-EOF_SUSFS_FUSE_DIRENT
-  echo "已为 FinaSU path_hide.c 补齐 susfs_is_fuse_dirent_sus_path 兼容实现"
+path = sys.argv[1]
+text = open(path, encoding="utf-8", errors="surrogateescape").read()
+old = "extern bool susfs_is_fuse_dirent_sus_path(struct super_block *sb, u64 ino);\n"
+new = (
+    "/* Local fallback: uncached FUSE dirents have no inode; treat them as\n"
+    " * not hidden (SUSFS does not export a helper for this). */\n"
+    "static bool susfs_is_fuse_dirent_sus_path(struct super_block *sb, u64 ino)\n"
+    "{\n"
+    "\t(void)sb;\n"
+    "\t(void)ino;\n"
+    "\treturn false;\n"
+    "}\n"
+)
+if text.count(old) != 1:
+    sys.exit("unexpected path_hide.c layout: extern declaration count != 1")
+open(path, "w", encoding="utf-8", errors="surrogateescape").write(text.replace(old, new, 1))
+EOF_FUSE_DIRENT
+  echo "已为 FinaSU path_hide.c 补齐 susfs_is_fuse_dirent_sus_path 本地实现（static）"
 fi
 
 # 守护：主补丁若再次因上下文漂移漏掉 susfs_def.h，在这里给出可读错误，
