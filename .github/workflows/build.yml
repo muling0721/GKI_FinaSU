@@ -89,6 +89,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_path_hide:
+        description: "编译 FinaSU 独立路径隐藏后端（关闭则走桩实现）"
+        required: false
+        type: boolean
+        default: true
       cve_2026_43499_patch:
         required: false
         type: boolean
@@ -165,6 +170,7 @@ jobs:
           echo "网络增强      : ${{ inputs.use_net_enhance }}"
           echo "KPM 功能      : ${{ inputs.use_kpm && '开启' || '关闭' }}"
           echo "NoMount 元模块: ${{ inputs.use_nomount && '开启' || '关闭' }}"
+          echo "路径隐藏后端  : ${{ inputs.use_path_hide && '开启' || '关闭' }}"
           echo "Re-Kernel     : ${{ inputs.use_rekernel }}"
           echo "CVE-2026-43499: ${{ inputs.cve_2026_43499_patch }}"
           echo "Droidspaces   : ${{ inputs.droidspaces }}"
@@ -825,7 +831,17 @@ jobs:
           KSU_VARIANT: ${{ inputs.ksu_variant }}
           OS_PATCH_LEVEL: ${{ inputs.os_patch_level }}
           SUB_LEVEL: ${{ inputs.sub_level }}
+          USE_PATH_HIDE: ${{ inputs.use_path_hide }}
         run: bash "$GITHUB_WORKSPACE/scripts/susfs_fixes/apply.sh"
+
+      # FinaSU 独立路径隐藏（feature/path_hide.c）默认随驱动编译。关闭开关时
+      # 把 __aarch64__ 实现段强制为 #if 0，改走文件自带的 #else 桩实现：
+      # ksu_path_hide_handle() 返回 supported=0，管理器显示内核无后端。
+      - name: 关闭 FinaSU 路径隐藏后端
+        if: inputs.ksu_variant == 'FinaSU' && !inputs.use_path_hide
+        run: |
+          PATH_HIDE="$GITHUB_WORKSPACE/KernelSU/kernel/feature/path_hide.c"
+          python3 "$GITHUB_WORKSPACE/scripts/susfs_fixes/disable_path_hide.py" "$PATH_HIDE"
           
       - name: 克隆 Droidspaces 补丁仓库
         if: inputs.droidspaces != 'off'

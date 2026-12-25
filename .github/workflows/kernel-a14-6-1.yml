@@ -93,6 +93,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_path_hide:
+        description: "编译 FinaSU 独立路径隐藏后端（关闭则走桩实现，管理器显示内核无后端）"
+        required: false
+        type: boolean
+        default: true
       cve_2026_43499_patch:
         description: "应用 CVE-2026-43499 rtmutex 修复链"
         required: false
@@ -142,6 +147,11 @@ on:
         required: false
         type: boolean
         default: false
+      use_path_hide:
+        description: "编译 FinaSU 独立路径隐藏后端（关闭则走桩实现，管理器显示内核无后端）"
+        required: false
+        type: boolean
+        default: true
       cve_2026_43499_patch:
         required: false
         type: boolean
@@ -273,6 +283,7 @@ jobs:
       use_kpm: ${{ inputs.use_kpm || false }}
       use_rekernel: ${{ inputs.use_rekernel || false }}
       use_nomount: ${{ inputs.use_nomount || false }}
+      use_path_hide: ${{ inputs.use_path_hide }}
       cve_2026_43499_patch: ${{ inputs.cve_2026_43499_patch }}
       supp_op: false
       enable_susfs: ${{ inputs.ksu_mode != '禁用SUSFS' && inputs.ksu_mode != '禁用KSU' }}
