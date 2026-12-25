@@ -38,3 +38,10 @@ gki-android14-6.1=69b8e734920b8f9ed885ab8d112969719698e242
 gki-android15-6.6=ec03d0c73b821afa1d5037d6d493216f59744fcb
 gki-android16-6.12=395a8c0c88d348e9fe7c14f66a456fde4653287c
 gki-android17-6.18=9b7370490c45d72d8a3df315195e77dc68ebdd83
+
+# ==================== 内核功能开关 ====================
+# 是否编译 FinaSU 独立路径隐藏后端（KernelSU/kernel/feature/path_hide.c）
+#   true  = 编译（默认）。管理器可显示内核后端；SUSFS 运行时该功能仍会被拦截
+#   false = 不编译，改走 path_hide.c 自带的 #else 桩实现，管理器显示内核无后端
+# 关闭后同时跳过两处 path_hide 兼容补丁（FUSE dirent / LOOKUP_CACHED）。
+path_hide=true
