@@ -1111,7 +1111,10 @@ fi
 # 自己的源文件内补成 static 实现（无 inode 缓存时按不隐藏处理）；
 # 若上游 SUSFS 将来导出同名全局符号，本段自动跳过。
 FINASU_PATH_HIDE="$KERNEL_ROOT/KernelSU/kernel/feature/path_hide.c"
-if [ -f "$FINASU_PATH_HIDE" ] \
+# USE_PATH_HIDE=false 时 path_hide.c 的实现段会被替换成 #if 0（见 build.yml 的
+# 关闭步骤），这里不再为其补兼容实现，避免留下未使用的 static 函数。
+if [ "${USE_PATH_HIDE:-true}" = "true" ] \
+  && [ -f "$FINASU_PATH_HIDE" ] \
   && grep -q '^extern bool susfs_is_fuse_dirent_sus_path' "$FINASU_PATH_HIDE" \
   && ! grep -q 'susfs_is_fuse_dirent_sus_path' fs/susfs.c 2>/dev/null \
   && ! grep -q 'susfs_is_fuse_dirent_sus_path' include/linux/susfs.h 2>/dev/null; then
@@ -1142,7 +1145,8 @@ fi
 # path_hide.c 在 openat2 处理里使用了 LOOKUP_CACHED / RESOLVE_CACHED
 # （Linux 5.12 引入）。部分 5.10 子版本（如 5.10.43~110）没有回合该特性，
 # 直接引用会编译失败。两者都是 #define，用预处理宏检测，缺失时跳过该分支。
-if [ -f "$FINASU_PATH_HIDE" ] \
+if [ "${USE_PATH_HIDE:-true}" = "true" ] \
+  && [ -f "$FINASU_PATH_HIDE" ] \
   && grep -q 'lookup |= LOOKUP_CACHED;' "$FINASU_PATH_HIDE" \
   && ! grep -q 'defined(LOOKUP_CACHED)' "$FINASU_PATH_HIDE"; then
   python3 - "$FINASU_PATH_HIDE" <<'EOF_PH_CACHED'
