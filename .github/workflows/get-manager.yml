@@ -40,10 +40,6 @@ on:
         required: false
         type: boolean
         default: false
-      use_kpm:
-        required: false
-        type: boolean
-        default: false
       cve_2026_43499_patch:
         required: false
         type: boolean
@@ -921,14 +917,6 @@ jobs:
             DS_ROW="✅ 槽位 $DS_SLOT"
           fi
 
-          if [ "${{ inputs.use_kpm }}" != "true" ]; then
-            KPM_ROW="➖ 关闭"
-          elif [ "$VARIANT" = "FinaSU" ]; then
-            KPM_ROW="⚠️ 已选，FinaSU 不支持（将忽略）"
-          else
-            KPM_ROW="✅ 启用"
-          fi
-
           VER_ROW="${{ inputs.version }}"
           [ -n "$VER_ROW" ] || VER_ROW="默认"
           TIME_ROW="${{ inputs.build_time }}"
@@ -953,7 +941,6 @@ jobs:
             echo "| BBG 基带保护 | $(flag "${{ inputs.use_bbg }}") |"
             echo "| 网络增强 | $(flag "${{ inputs.use_net_enhance }}") |"
             echo "| Re-Kernel 驱动 | $(flag "${{ inputs.use_rekernel }}") |"
-            echo "| KPM | $KPM_ROW |"
             echo "| NoMount 元模块 | $(flag "${{ inputs.use_nomount }}") |"
             echo "| \`CVE-2026-43499\` 修复 | $(flag "${{ inputs.cve_2026_43499_patch }}") |"
             echo "| 兼容跳过 | $(flag "${{ inputs.skip_incompatible }}") |"
