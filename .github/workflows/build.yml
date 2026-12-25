@@ -835,7 +835,9 @@ jobs:
       - name: 关闭 FinaSU 路径隐藏后端
         if: inputs.ksu_variant == 'FinaSU' && !inputs.use_path_hide
         run: |
-          PATH_HIDE="$GITHUB_WORKSPACE/KernelSU/kernel/feature/path_hide.c"
+          # FinaSU 的 KernelSU 检出在 $KERNEL_ROOT/KernelSU（“添加 KernelSU”步骤的
+          # working-directory 是 KERNEL_ROOT），与 apply.sh 使用的路径保持一致。
+          PATH_HIDE="$KERNEL_ROOT/KernelSU/kernel/feature/path_hide.c"
           python3 "$GITHUB_WORKSPACE/scripts/susfs_fixes/disable_path_hide.py" "$PATH_HIDE"
           
       - name: 克隆 Droidspaces 补丁仓库
