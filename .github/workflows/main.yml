@@ -63,7 +63,7 @@ on:
       use_path_hide:
         description: "FinaSU 独立路径隐藏后端（不推荐开启，优先使用 SUSFS；关闭则走桩实现，管理器显示内核无后端）"
         type: boolean
-        default: true
+        default: false
       droidspaces:
         description: "Droidspaces 容器支持 (5.10~6.6: 槽位补丁, 6.12: 开/关；带 NTSync 的选项会同时注入 NTSync)"
         type: choice
