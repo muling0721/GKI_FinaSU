@@ -32,7 +32,7 @@ on:
         type: string
         default: ""
       use_path_hide:
-        description: "FinaSU 独立路径隐藏后端（关闭则走桩实现，管理器显示内核无后端）"
+        description: "FinaSU 独立路径隐藏后端（不推荐开启，优先使用 SUSFS；关闭则走桩实现，管理器显示内核无后端）"
         type: boolean
         default: true
       droidspaces:
