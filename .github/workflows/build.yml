@@ -77,10 +77,11 @@ on:
         required: true
         type: boolean
         default: false
-      use_kpm:
-        required: true
+      use_path_hide:
+        description: "FinaSU 独立路径隐藏后端（关闭则走桩实现，管理器显示内核无后端）"
+        required: false
         type: boolean
-        default: false
+        default: true
       use_rekernel:
         required: false
         type: boolean
@@ -163,7 +164,7 @@ jobs:
           echo "ZRAM 压缩     : ${{ inputs.use_zram }}"
           echo "BBG 补丁      : ${{ inputs.use_bbg }}"
           echo "网络增强      : ${{ inputs.use_net_enhance }}"
-          echo "KPM 功能      : ${{ inputs.use_kpm && '开启' || '关闭' }}"
+          echo "路径隐藏后端  : ${{ inputs.use_path_hide && '开启' || '关闭' }}"
           echo "NoMount 元模块: ${{ inputs.use_nomount && '开启' || '关闭' }}"
           echo "Re-Kernel     : ${{ inputs.use_rekernel }}"
           echo "CVE-2026-43499: ${{ inputs.cve_2026_43499_patch }}"
@@ -226,17 +227,6 @@ jobs:
             echo "加载配置文件: $CONFIG_FILE"
             cat "$CONFIG_FILE"
           fi
-
-          # 功能开关：config/config 的 path_hide（缺省 true）
-          USE_PATH_HIDE="true"
-          if [ -f "$CONFIG_FILE" ]; then
-            CFG_PATH_HIDE=$(grep "^path_hide=" "$CONFIG_FILE" | cut -d'=' -f2 | tr -d ' \r')
-            if [ "$CFG_PATH_HIDE" = "false" ]; then
-              USE_PATH_HIDE="false"
-            fi
-          fi
-          echo "USE_PATH_HIDE=$USE_PATH_HIDE" >> $GITHUB_ENV
-          echo "路径隐藏后端: $USE_PATH_HIDE"
 
       - name: 安装编译依赖
         run: |
@@ -836,13 +826,14 @@ jobs:
           KSU_VARIANT: ${{ inputs.ksu_variant }}
           OS_PATCH_LEVEL: ${{ inputs.os_patch_level }}
           SUB_LEVEL: ${{ inputs.sub_level }}
+          USE_PATH_HIDE: ${{ inputs.use_path_hide }}
         run: bash "$GITHUB_WORKSPACE/scripts/susfs_fixes/apply.sh"
 
-      # FinaSU 独立路径隐藏（feature/path_hide.c）默认随驱动编译。config/config 的
-      # path_hide=false 时把 __aarch64__ 实现段强制为 #if 0，改走文件自带的
+      # FinaSU 独立路径隐藏（feature/path_hide.c）默认随驱动编译。输入
+      # use_path_hide=false 时把 __aarch64__ 实现段强制为 #if 0，改走文件自带的
       # #else 桩实现：ksu_path_hide_handle() 返回 supported=0，管理器显示内核无后端。
       - name: 关闭 FinaSU 路径隐藏后端
-        if: inputs.ksu_variant == 'FinaSU' && env.USE_PATH_HIDE != 'true'
+        if: inputs.ksu_variant == 'FinaSU' && !inputs.use_path_hide
         run: |
           PATH_HIDE="$GITHUB_WORKSPACE/KernelSU/kernel/feature/path_hide.c"
           python3 "$GITHUB_WORKSPACE/scripts/susfs_fixes/disable_path_hide.py" "$PATH_HIDE"
@@ -1789,31 +1780,6 @@ jobs:
           # 配合 ksu_post_setup.sh 的 REPO_NAME := MuLing 改写，管理器才能显示 @MuLing 后缀
           if [ "${{ inputs.ksu_variant }}" == "BakaSU" ] && [ "${{ inputs.ksu_mode }}" != "禁用KSU" ]; then
             echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%@%REPO_NAME%"' >> "$DEFCONFIG"
-          fi
-
-          if [ "${{ inputs.ksu_variant }}" == "SukiSU-Nova" ] || [ "${{ inputs.ksu_variant }}" == "BakaSU" ]; then
-            if [ "${{ inputs.use_kpm }}" == "true" ]; then
-              if grep -RqsE '^[[:space:]]*config[[:space:]]+KPM([[:space:]]|$)' common KernelSU 2>/dev/null; then
-                echo "CONFIG_KPM=y" >> "$DEFCONFIG"
-              elif [ "$SKIP_INCOMPATIBLE" = "true" ]; then
-                echo "::warning title=KPM 已跳过::当前 KernelSU 代码未声明 CONFIG_KPM，已跳过 KPM 功能"
-                if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-                  echo "" >> "$GITHUB_STEP_SUMMARY"
-                  echo "> ⏭️ **KPM** 已自动跳过：当前 KernelSU 代码未声明 CONFIG_KPM（构建未中断）" >> "$GITHUB_STEP_SUMMARY"
-                fi
-              else
-                echo "错误: 已请求启用 KPM，但当前 KernelSU 代码未声明 CONFIG_KPM" >&2
-                exit 1
-              fi
-            fi
-          elif [ "${{ inputs.ksu_variant }}" == "FinaSU" ]; then
-            if [ "${{ inputs.use_kpm }}" == "true" ]; then
-              echo "::warning title=KPM 不适用::FinaSU 不支持 KPM，已忽略该选项继续构建"
-              if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-                echo "" >> "$GITHUB_STEP_SUMMARY"
-                echo "> ⏭️ **KPM** 已忽略：FinaSU 变体不支持 KPM（构建未中断）" >> "$GITHUB_STEP_SUMMARY"
-              fi
-            fi
           fi
 
           # FinaSU + SUSFS：选择 SUSFS Inline hook 后端；匹配的 50_add 补丁
